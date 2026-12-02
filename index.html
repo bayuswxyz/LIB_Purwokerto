@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        function isExtensionNoise(source, stack, message) {
+          var text = (source || '') + ' ' + (stack || '') + ' ' + (message || '');
+          return (
+            text.indexOf('chrome-extension://') !== -1 ||
+            text.indexOf('moz-extension://') !== -1 ||
+            text.indexOf('Failed to connect to MetaMask') !== -1
+          );
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            var stack = event && event.error && event.error.stack ? String(event.error.stack) : '';
+            if (isExtensionNoise(event && event.filename, stack, event && event.message)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event && event.reason;
+            var msg =
+              typeof reason === 'string'
+                ? reason
+                : reason && reason.message
+                ? String(reason.message)
+                : String(reason || '');
+            var stack = reason && reason.stack ? String(reason.stack) : '';
+            if (isExtensionNoise('', stack, msg)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <title>L.I.B — Our Japanese Table · Purwokerto</title>
+    <meta
+      name="description"
+      content="L.I.B Noodle & Ramen Bar Purwokerto — Our Japanese Table. Buku Menu Digital L.I.B & Pelacakan Estimasi Waktu Tunggu Pesanan ESB POS Real-Time."
+    />
+    <meta property="og:title" content="L.I.B — Our Japanese Table · Purwokerto" />
+    <meta
+      property="og:description"
+      content="Buku Menu Digital L.I.B Purwokerto dan Lacak Antrean Dapur ESB POS Real-Time."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F5F2EA] text-[#1C1B1A] antialiased selection:bg-[#0B2E78]/15 selection:text-[#0B2E78]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
