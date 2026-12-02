@@ -27,6 +27,7 @@ import {
   removeById,
   upsertById,
 } from '../lib/supabaseMappers';
+import { useStaffAuth } from './StaffAuthContext';
 
 const STORAGE_KEY = 'lib_ramen_purwokerto_state_v4';
 const BROADCAST_CHANNEL_NAME = 'lib_ramen_purwokerto_sync_v4';
@@ -136,11 +137,17 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const { staffMember } = useStaffAuth();
+  const staffRole = staffMember?.role ?? null;
+  const staffRoleRef = useRef(staffRole);
+  staffRoleRef.current = staffRole;
+
   const channelRef = useRef<BroadcastChannel | null>(null);
   const ignoreNextBroadcastRef = useRef(false);
   const persistedRef = useRef<PersistedState>(persisted);
   persistedRef.current = persisted;
   const warnedSupabaseRef = useRef(false);
+  const pendingWritesRef = useRef(0);
 
   const reportSupabaseIssue = useCallback((contextLabel: string, error: unknown) => {
     if (!warnedSupabaseRef.current) {
@@ -151,16 +158,21 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
   const syncFromSupabase = useCallback(async (): Promise<boolean> => {
     if (!isSupabaseConfigured || !supabase) return false;
+    if (pendingWritesRef.current > 0) return true;
+
+    const currentStaffRole = staffRoleRef.current;
 
     try {
       const [menuRes, ordersRes, settingsRes] = await Promise.all([
         supabase.from('lib_menu_items').select('*').order('sort_order', { ascending: true }),
         supabase.from('lib_orders').select('*').order('ordered_at', { ascending: true }),
-        supabase
-          .from('lib_app_settings')
-          .select('*')
-          .eq('id', APP_SETTINGS_ROW_ID)
-          .maybeSingle(),
+        currentStaffRole
+          ? supabase
+              .from('lib_app_settings')
+              .select('*')
+              .eq('id', APP_SETTINGS_ROW_ID)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
       ]);
 
       if (menuRes.error) {
@@ -171,13 +183,19 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         reportSupabaseIssue('Gagal membaca lib_orders', ordersRes.error);
         return false;
       }
-      if (settingsRes.error) {
+      if (settingsRes.error && currentStaffRole) {
         reportSupabaseIssue('Gagal membaca lib_app_settings', settingsRes.error);
         return false;
       }
 
+      if (pendingWritesRef.current > 0) return true;
+
       const menuRows = menuRes.data ?? [];
       if (menuRows.length === 0) {
+        if (currentStaffRole !== 'ADMIN') {
+          return true;
+        }
+
         const seedOrders = createInitialSeedOrders(Date.now());
         const seedMenuRows = INITIAL_MENU_ITEMS.map((item, idx) => mapMenuItemToRow(item, idx));
         const seedOrderRows = seedOrders.map(mapOrderToRow);
@@ -226,18 +244,24 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         esb_config?: Partial<EsbWebhookConfig>;
       } | null;
 
-      ignoreNextBroadcastRef.current = true;
-      setPersisted((prev) => ({
-        menuItems: mappedMenu.length > 0 ? mappedMenu : prev.menuItems,
-        orders: mappedOrders,
-        orderSequence:
-          typeof settingsRow?.order_sequence === 'number'
-            ? settingsRow.order_sequence
-            : prev.orderSequence,
-        esbConfig: settingsRow?.esb_config
-          ? { ...DEFAULT_ESB_CONFIG, ...settingsRow.esb_config }
-          : prev.esbConfig,
-      }));
+      setPersisted((prev) => {
+        const next: PersistedState = {
+          menuItems: mappedMenu.length > 0 ? mappedMenu : prev.menuItems,
+          orders: mappedOrders,
+          orderSequence:
+            typeof settingsRow?.order_sequence === 'number'
+              ? settingsRow.order_sequence
+              : prev.orderSequence,
+          esbConfig: settingsRow?.esb_config
+            ? { ...DEFAULT_ESB_CONFIG, ...settingsRow.esb_config }
+            : prev.esbConfig,
+        };
+        if (JSON.stringify(prev) === JSON.stringify(next)) {
+          return prev;
+        }
+        ignoreNextBroadcastRef.current = true;
+        return next;
+      });
       return true;
     } catch (err) {
       reportSupabaseIssue('Sinkronisasi awal gagal', err);
@@ -309,12 +333,11 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let realtimeChannel: ReturnType<typeof client.channel> | null = null;
 
-    const initSupabaseRealtime = async () => {
-      const ok = await syncFromSupabase();
-      if (cancelled || !ok) return;
+    const attachRealtimeChannel = () => {
+      if (cancelled || realtimeChannel) return;
 
-      realtimeChannel = client
-        .channel('lib-purwokerto-realtime')
+      const channel = client
+        .channel(`lib-purwokerto-realtime-${staffRole ?? 'public'}`)
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'lib_orders' },
@@ -366,8 +389,10 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
               }));
             }
           }
-        )
-        .on(
+        );
+
+      if (staffRole) {
+        channel.on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'lib_app_settings' },
           (payload) => {
@@ -386,27 +411,43 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
                 : prev.esbConfig,
             }));
           }
-        )
-        .subscribe();
+        );
+      }
+
+      realtimeChannel = channel.subscribe();
     };
 
-    void initSupabaseRealtime();
+    const syncAndEnsureRealtime = async () => {
+      const ok = await syncFromSupabase();
+      if (!cancelled && ok) {
+        attachRealtimeChannel();
+      }
+    };
+
+    void syncAndEnsureRealtime();
+
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncAndEnsureRealtime();
+      }
+    }, 3000);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void syncFromSupabase();
+        void syncAndEnsureRealtime();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
+      window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (realtimeChannel) {
         void client.removeChannel(realtimeChannel);
       }
     };
-  }, [syncFromSupabase]);
+  }, [syncFromSupabase, staffRole]);
 
   useEffect(() => {
     try {
@@ -463,17 +504,23 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       }));
 
       if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('lib_orders')
-          .update({
-            status: nextStatus,
-            timestamps: nextTimestamps,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', orderId)
-          .then(({ error }) => {
+        const client = supabase;
+        void (async () => {
+          pendingWritesRef.current += 1;
+          try {
+            const { error } = await client
+              .from('lib_orders')
+              .update({
+                status: nextStatus,
+                timestamps: nextTimestamps,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', orderId);
             if (error) reportSupabaseIssue('Gagal memperbarui status order', error);
-          });
+          } finally {
+            pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+          }
+        })();
       }
     },
     [reportSupabaseIssue]
@@ -489,16 +536,22 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       }));
 
       if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('lib_menu_items')
-          .update({
-            ...patch,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', menuId)
-          .then(({ error }) => {
+        const client = supabase;
+        void (async () => {
+          pendingWritesRef.current += 1;
+          try {
+            const { error } = await client
+              .from('lib_menu_items')
+              .update({
+                ...patch,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', menuId);
             if (error) reportSupabaseIssue('Gagal memperbarui menu', error);
-          });
+          } finally {
+            pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+          }
+        })();
       }
     },
     [reportSupabaseIssue]
@@ -515,20 +568,24 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       }));
 
       if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('lib_app_settings')
-          .upsert(
-            {
-              id: APP_SETTINGS_ROW_ID,
-              order_sequence: currentSeq,
-              esb_config: nextConfig,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'id' }
-          )
-          .then(({ error }) => {
+        const client = supabase;
+        void (async () => {
+          pendingWritesRef.current += 1;
+          try {
+            const { error } = await client.from('lib_app_settings').upsert(
+              {
+                id: APP_SETTINGS_ROW_ID,
+                order_sequence: currentSeq,
+                esb_config: nextConfig,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'id' }
+            );
             if (error) reportSupabaseIssue('Gagal memperbarui pengaturan ESB', error);
-          });
+          } finally {
+            pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+          }
+        })();
       }
     },
     [reportSupabaseIssue]
@@ -537,27 +594,34 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   const persistNewOrderToSupabase = useCallback(
     (order: KitchenOrder, nextSequence: number, esbConfig: EsbWebhookConfig) => {
       if (!isSupabaseConfigured || !supabase) return;
-      void Promise.all([
-        supabase.from('lib_orders').upsert(
-          {
-            ...mapOrderToRow(order),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        ),
-        supabase.from('lib_app_settings').upsert(
-          {
-            id: APP_SETTINGS_ROW_ID,
-            order_sequence: nextSequence,
-            esb_config: esbConfig,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        ),
-      ]).then(([orderRes, settingsRes]) => {
-        if (orderRes.error) reportSupabaseIssue('Gagal menyimpan order baru', orderRes.error);
-        if (settingsRes.error) reportSupabaseIssue('Gagal memperbarui urutan order', settingsRes.error);
-      });
+      const client = supabase;
+      void (async () => {
+        pendingWritesRef.current += 1;
+        try {
+          const [orderRes, settingsRes] = await Promise.all([
+            client.from('lib_orders').upsert(
+              {
+                ...mapOrderToRow(order),
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'id' }
+            ),
+            client.from('lib_app_settings').upsert(
+              {
+                id: APP_SETTINGS_ROW_ID,
+                order_sequence: nextSequence,
+                esb_config: esbConfig,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'id' }
+            ),
+          ]);
+          if (orderRes.error) reportSupabaseIssue('Gagal menyimpan order baru', orderRes.error);
+          if (settingsRes.error) reportSupabaseIssue('Gagal memperbarui urutan order', settingsRes.error);
+        } finally {
+          pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+        }
+      })();
     },
     [reportSupabaseIssue]
   );
@@ -736,6 +800,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       const client = supabase;
       void (async () => {
+        pendingWritesRef.current += 1;
         try {
           await client.from('lib_orders').delete().neq('id', '');
           await Promise.all([
@@ -762,6 +827,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
           ]);
         } catch (err) {
           reportSupabaseIssue('Gagal mereset data demo di Supabase', err);
+        } finally {
+          pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
         }
       })();
     }

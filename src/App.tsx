@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { StaffAuthProvider } from './context/StaffAuthContext';
 import { OrderProvider, useOrderContext } from './context/OrderContext';
+import { StaffAuthGate } from './components/StaffAuthGate';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
@@ -28,7 +30,13 @@ function AppShell() {
   if (portalRoute === 'KDS') {
     return (
       <>
-        <KitchenKDS />
+        <StaffAuthGate
+          allowedRoles={['KDS', 'ADMIN']}
+          portalTitle="Masuk Dapur (KDS)"
+          portalSubtitle="Kitchen Display System · L.I.B Purwokerto"
+        >
+          <KitchenKDS />
+        </StaffAuthGate>
         <ToastContainer />
       </>
     );
@@ -37,7 +45,13 @@ function AppShell() {
   if (portalRoute === 'ADMIN') {
     return (
       <>
-        <AdminPanel />
+        <StaffAuthGate
+          allowedRoles={['ADMIN']}
+          portalTitle="Masuk Portal Admin"
+          portalSubtitle="Kasir ESB & Manajemen · L.I.B Purwokerto"
+        >
+          <AdminPanel />
+        </StaffAuthGate>
         <ToastContainer />
       </>
     );
@@ -81,8 +95,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <OrderProvider>
-      <AppShell />
-    </OrderProvider>
+    <StaffAuthProvider>
+      <OrderProvider>
+        <AppShell />
+      </OrderProvider>
+    </StaffAuthProvider>
   );
 }

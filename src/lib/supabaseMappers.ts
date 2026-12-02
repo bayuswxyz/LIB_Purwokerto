@@ -117,15 +117,15 @@ export function mapMenuItemToRow(item: MenuItem, sortOrder = 0): MenuItemRow {
     name: item.name,
     japanese_name: item.japaneseName ?? null,
     description: item.description,
-    price: item.price,
+    price: Math.round(item.price),
     price_badge: item.priceBadge ?? null,
     variants: item.variants ?? null,
-    prep_time_seconds: item.prep_time_seconds,
+    prep_time_seconds: Math.max(10, Math.round(item.prep_time_seconds)),
     featured: item.featured,
     available: item.available,
     is_addon: Boolean(item.isAddon),
     image: item.image,
-    sort_order: sortOrder,
+    sort_order: Math.round(sortOrder),
   };
 }
 
@@ -170,16 +170,16 @@ export function mapRowToMenuItem(raw: unknown): MenuItem | null {
 export function mapOrderToRow(order: KitchenOrder): OrderRow {
   return {
     id: order.id,
-    table_number: order.table_number,
+    table_number: Math.round(order.table_number),
     status: order.status,
     items: order.items,
     notes: order.notes,
-    subtotal: order.subtotal,
-    ordered_at: order.ordered_at,
-    estimated_ready_at: order.estimated_ready_at,
-    t_order_seconds: order.t_order_seconds,
-    t_queue_seconds: order.t_queue_seconds,
-    t_total_seconds: order.t_total_seconds,
+    subtotal: Math.round(order.subtotal),
+    ordered_at: Math.round(order.ordered_at),
+    estimated_ready_at: Math.round(order.estimated_ready_at),
+    t_order_seconds: Math.round(order.t_order_seconds),
+    t_queue_seconds: Math.round(order.t_queue_seconds),
+    t_total_seconds: Math.round(order.t_total_seconds),
     timestamps: order.timestamps,
     source: order.source,
   };

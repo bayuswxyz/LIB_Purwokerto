@@ -17,6 +17,21 @@ export type PortalRoute = 'CUSTOMER' | 'TV' | 'KDS' | 'ADMIN';
 
 export type AppRole = 'CUSTOMER' | 'KDS' | 'ADMIN';
 
+export type StaffRole = 'ADMIN' | 'KDS';
+
+export interface StaffMember {
+  user_id: string;
+  email: string;
+  role: StaffRole;
+  created_at: string;
+}
+
+export interface StaffInvite {
+  email: string;
+  role: StaffRole;
+  created_at: string;
+}
+
 export type KitchenLoadLevel = 'RENDAH' | 'SEDANG' | 'PADAT';
 
 export interface MenuVariant {

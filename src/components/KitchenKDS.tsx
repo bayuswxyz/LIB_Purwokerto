@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Check, ChefHat, Clock, Flame, Utensils } from 'lucide-react';
+import { Check, ChefHat, Clock, Flame, LogOut, Utensils } from 'lucide-react';
 import { useOrderContext } from '../context/OrderContext';
+import { useStaffAuth } from '../context/StaffAuthContext';
 import {
   formatCountdownMMSS,
   formatDurationHuman,
@@ -12,6 +13,7 @@ import type { KitchenOrder, OrderStatus } from '../types';
 
 export function KitchenKDS() {
   const { orders, updateOrderStatus, nowMs, kitchenPulse } = useOrderContext();
+  const { staffMember, signOut } = useStaffAuth();
   const [filterTab, setFilterTab] = useState<'ACTIVE' | 'COMPLETED'>('ACTIVE');
 
   const chronologicalOrders = useMemo(() => sortOrdersChronological(orders), [orders]);
@@ -222,6 +224,18 @@ export function KitchenKDS() {
                 Selesai ({completedOrders.length})
               </button>
             </div>
+
+            {staffMember && (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                title={`Keluar (${staffMember.email})`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C8232C]/40 bg-[#FAF7F0] px-3 text-xs font-semibold text-[#C8232C] hover:bg-[#C8232C]/10 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            )}
           </div>
         </div>
       </header>

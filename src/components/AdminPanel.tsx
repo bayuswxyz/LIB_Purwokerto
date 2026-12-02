@@ -3,8 +3,7 @@ import {
   Check,
   Copy,
   ExternalLink,
-  KeyRound,
-  Lock,
+  LogOut,
   Minus,
   Plus,
   QrCode,
@@ -12,10 +11,12 @@ import {
   Search,
   Send,
   SlidersHorizontal,
+  Users,
   Webhook,
   Zap,
 } from 'lucide-react';
 import { useOrderContext } from '../context/OrderContext';
+import { useStaffAuth } from '../context/StaffAuthContext';
 import { formatCeilingMinutes, formatDurationHuman, formatRupiah } from '../utils/formatters';
 import { formatTablePad } from '../utils/portalRouting';
 import {
@@ -26,12 +27,11 @@ import {
 import { MENU_CATEGORIES } from '../data/initialMenuData';
 import type { EsbOrderInputItem, MenuCategory } from '../types';
 import { QrCodeSvg } from './QrCodeSvg';
+import { StaffManagementTab } from './StaffManagementTab';
 
-const ADMIN_PIN = '1234';
-const ADMIN_SESSION_KEY = 'lib_admin_unlocked_v1';
 const TABLE_NUMBERS = Array.from({ length: 15 }, (_, i) => i + 1);
 
-type AdminTab = 'ESB_POS' | 'MENU_MGMT' | 'QR_TABLES';
+type AdminTab = 'ESB_POS' | 'MENU_MGMT' | 'QR_TABLES' | 'STAFF_MGMT';
 
 const SAMPLE_WEBHOOK_JSON = `{
   "order_id": "ESB-109",
@@ -59,15 +59,7 @@ export function AdminPanel() {
     nowMs,
   } = useOrderContext();
 
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined' && sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
+  const { staffMember, signOut } = useStaffAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('ESB_POS');
 
   // Manual ESB Order Form State
@@ -89,30 +81,6 @@ export function AdminPanel() {
   const [selectedQrTable, setSelectedQrTable] = useState(5);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const handleUnlock = (e: FormEvent) => {
-    e.preventDefault();
-    if (pinInput.trim() === ADMIN_PIN) {
-      setIsUnlocked(true);
-      setPinError('');
-      setPinInput('');
-      try {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      } catch {
-        // ignore
-      }
-    } else {
-      setPinError('PIN salah. Gunakan PIN kasir/admin standar (1234).');
-    }
-  };
-
-  const handleLock = () => {
-    setIsUnlocked(false);
-    try {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    } catch {
-      // ignore
-    }
-  };
 
   const filteredPickerMenu = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -219,64 +187,6 @@ export function AdminPanel() {
     }
   };
 
-  // PIN Lock Gate
-  if (!isUnlocked) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F2EA] px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border-2 border-[#0B2E78] bg-[#FAF7F0] p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#0B2E78]/30 bg-[#F5F2EA] text-[#0B2E78]">
-            <Lock className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <p className="mt-4 text-center text-xs font-bold uppercase tracking-widest text-[#A84A28]">
-            Portal Kasir &amp; Admin · L.I.B Purwokerto
-          </p>
-          <h1 className="font-condensed mt-1 text-center text-3xl font-extrabold uppercase text-[#0B2E78]">
-            Masukkan PIN Admin.
-          </h1>
-          <p className="mt-2 text-center text-xs text-[#3A2618]/80">
-            Area operasional internal untuk input order ESB, pengaturan stok menu, dan cetak QR meja
-            (PIN default: <span className="font-mono font-bold text-[#0B2E78]">1234</span>).
-          </p>
-
-          <form onSubmit={handleUnlock} className="mt-6 space-y-4">
-            <div>
-              <label htmlFor="admin-pin-input" className="sr-only">
-                PIN Akses Admin
-              </label>
-              <div className="relative">
-                <KeyRound
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B2E78]/60"
-                  aria-hidden="true"
-                />
-                <input
-                  id="admin-pin-input"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Masukkan 4 digit PIN..."
-                  className="h-12 w-full rounded-lg border-2 border-[#0B2E78]/30 bg-[#F5F2EA] pl-10 pr-4 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#0B2E78] placeholder:tracking-normal placeholder:text-sm placeholder:font-normal focus:border-[#0B2E78] focus:outline-none"
-                />
-              </div>
-              {pinError && (
-                <p role="alert" className="mt-2 text-xs font-semibold text-[#C8232C]">
-                  {pinError}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="flex h-11 w-full items-center justify-center rounded-lg bg-[#0B2E78] text-sm font-semibold text-[#FAF7F0] transition-colors hover:bg-[#082259] cursor-pointer"
-            >
-              Buka Portal Admin
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#F5F2EA] text-[#1C1B1A]">
@@ -293,6 +203,12 @@ export function AdminPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {staffMember?.email && (
+              <span className="hidden sm:inline-flex items-center rounded-lg border border-[#0B2E78]/20 bg-[#F5F2EA] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#0B2E78]">
+                {staffMember.email}
+              </span>
+            )}
+
             <button
               type="button"
               onClick={resetDemoState}
@@ -304,11 +220,11 @@ export function AdminPanel() {
 
             <button
               type="button"
-              onClick={handleLock}
+              onClick={() => void signOut()}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C8232C]/40 bg-[#FAF7F0] px-3 text-xs font-semibold text-[#C8232C] hover:bg-[#C8232C]/10 cursor-pointer"
             >
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Kunci Panel</span>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Keluar</span>
             </button>
           </div>
         </div>
@@ -400,6 +316,21 @@ export function AdminPanel() {
           >
             <QrCode className="h-4 w-4" aria-hidden="true" />
             <span>Generator QR Meja (01–15)</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'STAFF_MGMT'}
+            onClick={() => setActiveTab('STAFF_MGMT')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'STAFF_MGMT'
+                ? 'bg-[#0B2E78] text-[#FAF7F0]'
+                : 'text-[#3A2618]/80 hover:bg-[#F5F2EA] hover:text-[#0B2E78]'
+            }`}
+          >
+            <Users className="h-4 w-4" aria-hidden="true" />
+            <span>Akses Staf</span>
           </button>
         </div>
 
@@ -910,6 +841,9 @@ export function AdminPanel() {
             </div>
           </div>
         )}
+
+        {/* TAB 4: Staff Authorization & Roles */}
+        {activeTab === 'STAFF_MGMT' && <StaffManagementTab />}
       </main>
     </div>
   );
