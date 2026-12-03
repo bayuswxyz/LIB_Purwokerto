@@ -24,6 +24,7 @@ import {
   DEFAULT_PLACE_SEARCH_QUERIES,
   GOOGLE_MAPS_CORE_FIELDS,
   GOOGLE_MAPS_PLACE_FIELDS,
+  buildGoogleMapsPublicLinks,
   computeIsOpenFromPeriods,
   formatBusinessStatusIndonesian,
   formatPriceLevelIndonesian,
@@ -33,6 +34,7 @@ import {
   resolvePreferredPlaceId,
   type GoogleMapsOutletInfo,
 } from '../lib/googleMapsPlace';
+import { AMBIENCE_BANNERS } from '../data/initialMenuData';
 
 const SESSION_CACHE_KEY = 'lib_gmp_outlet_session_v3';
 const SESSION_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -342,21 +344,28 @@ function LoadedGoogleMapsSection({ preferredPlaceId }: { preferredPlaceId: strin
 
         {/* Error / Empty Fallback */}
         {!fetching && !outlet && (
-          <div className="mt-8 rounded-xl border border-[#0B2E78]/25 bg-[#F5F2EA] p-6 sm:p-8">
-            <p className="font-condensed text-xl font-bold uppercase text-[#0B2E78]">
-              Data Google Maps Belum Tersedia
-            </p>
-            <p className="mt-1 text-sm text-[#3A2618]/80">
-              {errorMsg ?? 'Data lokasi outlet sedang tidak dapat diakses saat ini.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setReloadNonce((n) => n + 1)}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg border-2 border-[#0B2E78] bg-[#FAF7F0] px-4 text-xs font-semibold text-[#0B2E78] hover:bg-[#0B2E78] hover:text-[#FAF7F0] cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Muat Ulang Data Maps</span>
-            </button>
+          <div className="mt-8 space-y-6">
+            <div className="flex flex-col gap-4 rounded-xl border border-[#0B2E78]/25 bg-[#F5F2EA] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+              <div>
+                <p className="font-condensed text-xl font-bold uppercase text-[#0B2E78]">
+                  Pratinjau Langsung Sedang Dialihkan ke Google Maps Resmi
+                </p>
+                <p className="mt-1 text-sm text-[#3A2618]/80">
+                  {errorMsg ??
+                    'Anda tetap dapat melihat rute, foto outlet, dan ulasan pelanggan langsung di Google Maps.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="inline-flex h-10 items-center gap-2 self-start rounded-lg border-2 border-[#0B2E78] bg-[#FAF7F0] px-4 text-xs font-semibold text-[#0B2E78] hover:bg-[#0B2E78] hover:text-[#FAF7F0] whitespace-nowrap shrink-0 cursor-pointer sm:self-center"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Muat Ulang Data Maps</span>
+              </button>
+            </div>
+
+            <FreeGoogleMapsOutletCards preferredPlaceId={preferredPlaceId} />
           </div>
         )}
 
@@ -680,6 +689,219 @@ function LoadedGoogleMapsSection({ preferredPlaceId }: { preferredPlaceId: strin
   );
 }
 
+function FreeGoogleMapsOutletCards({ preferredPlaceId }: { preferredPlaceId: string }) {
+  const [heroImgError, setHeroImgError] = useState(false);
+  const links = buildGoogleMapsPublicLinks(preferredPlaceId);
+  const heroBanner = AMBIENCE_BANNERS.HERO_BAR;
+
+  return (
+    <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+      {/* Left: Editorial Outlet Visual + Quick Map Launch */}
+      <div className="lg:col-span-6">
+        <div className="relative h-72 w-full overflow-hidden rounded-xl border-2 border-[#0B2E78] bg-[#F5F2EA] sm:h-80 lg:h-[460px]">
+          {!heroImgError ? (
+            <img
+              src={heroBanner.image}
+              alt={heroBanner.subtitle}
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgError(true)}
+              className="h-full w-full object-cover object-center"
+            />
+          ) : (
+            <div className="flex h-full flex-col justify-between bg-[#F5F2EA] p-6">
+              <span className="lib-oval-stamp self-start px-3 py-1 font-condensed text-xs font-extrabold uppercase tracking-wider">
+                日本の食卓
+              </span>
+              <div>
+                <p className="font-condensed text-3xl font-extrabold uppercase text-[#0B2E78]">
+                  L.I.B. Purwokerto
+                </p>
+                <p className="mt-1 text-sm text-[#3A2618]/80">{heroBanner.subtitle}</p>
+              </div>
+            </div>
+          )}
+
+          {!heroImgError && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B2E78]/90 via-[#0B2E78]/25 to-transparent"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-[#FAF7F0]">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#FAF7F0]/80">
+                  L.I.B Purwokerto · 日本の食卓
+                </p>
+                <p className="font-condensed mt-1 text-2xl sm:text-3xl font-extrabold uppercase">
+                  OUR JAPANESE TABLE.
+                </p>
+                <a
+                  href={links.directionsUri}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#C8232C] px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#A61B23]"
+                >
+                  <Navigation className="h-4 w-4" aria-hidden="true" />
+                  <span>Buka Rute di Google Maps</span>
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Direct Official Google Maps Shortcuts */}
+      <div className="lg:col-span-6 rounded-xl border border-[#0B2E78]/25 bg-[#F5F2EA] p-6 sm:p-7 flex flex-col justify-between gap-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#A84A28]">
+            Google Maps · Tautan Resmi Outlet
+          </p>
+          <h3 className="font-condensed mt-1.5 text-2xl sm:text-3xl font-extrabold uppercase text-[#0B2E78]">
+            L.I.B — Purwokerto
+          </h3>
+          <p className="mt-2.5 text-sm leading-relaxed text-[#3A2618]">
+            Akses lokasi akurat, jam operasional terbaru, foto suasana outlet, serta rating dan
+            ulasan pelanggan langsung melalui halaman resmi Google Maps.
+          </p>
+
+          <div className="mt-5 space-y-3">
+            <a
+              href={links.directionsUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#0B2E78]/20 bg-[#FAF7F0] p-4 transition-colors hover:border-[#0B2E78]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#C8232C] text-white">
+                  <Navigation className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-condensed text-lg font-extrabold uppercase text-[#0B2E78]">
+                    Petunjuk Arah &amp; Peta
+                  </p>
+                  <p className="text-xs text-[#3A2618]/75">
+                    Buka rute navigasi langsung di aplikasi Google Maps
+                  </p>
+                </div>
+              </div>
+              <ExternalLink className="h-4 w-4 shrink-0 text-[#0B2E78]" aria-hidden="true" />
+            </a>
+
+            <a
+              href={links.writeAReviewUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#0B2E78]/20 bg-[#FAF7F0] p-4 transition-colors hover:border-[#0B2E78]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0B2E78] text-[#FAF7F0]">
+                  <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-condensed text-lg font-extrabold uppercase text-[#0B2E78]">
+                    Tulis Ulasan &amp; Rating Bintang
+                  </p>
+                  <p className="text-xs text-[#3A2618]/75">
+                    Kirim penilaian langsung melalui formulir resmi Google Maps
+                  </p>
+                </div>
+              </div>
+              <ExternalLink className="h-4 w-4 shrink-0 text-[#0B2E78]" aria-hidden="true" />
+            </a>
+
+            <a
+              href={links.placeSearchUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#0B2E78]/20 bg-[#FAF7F0] p-4 transition-colors hover:border-[#0B2E78]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0B2E78]/25 bg-[#F5F2EA] text-[#0B2E78]">
+                  <Star className="h-4 w-4 fill-[#C8232C] text-[#C8232C]" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-condensed text-lg font-extrabold uppercase text-[#0B2E78]">
+                    Lihat Ulasan &amp; Foto Pengunjung
+                  </p>
+                  <p className="text-xs text-[#3A2618]/75">
+                    Cek jam buka hari ini dan seluruh ulasan terbaru di Google Maps
+                  </p>
+                </div>
+              </div>
+              <ExternalLink className="h-4 w-4 shrink-0 text-[#0B2E78]" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
+        <p className="border-t border-[#0B2E78]/15 pt-3 text-xs text-[#3A2618]/75">
+          Seluruh rute, jam buka terkini, foto, dan ulasan terhubung langsung ke profil resmi Google Maps.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function FreeGoogleMapsOutletSection({ preferredPlaceId }: { preferredPlaceId: string }) {
+  const links = buildGoogleMapsPublicLinks(preferredPlaceId);
+
+  return (
+    <section
+      id="lokasi-ulasan"
+      aria-labelledby="google-maps-outlet-heading"
+      className="bg-[#FAF7F0]"
+    >
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <div className="flex flex-col gap-4 border-b border-[#0B2E78]/20 pb-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#A84A28]">
+              Google Maps · Informasi Resmi Outlet
+            </p>
+            <h2
+              id="google-maps-outlet-heading"
+              className="font-condensed mt-1 text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-[#0B2E78] [text-wrap:balance]"
+            >
+              Lokasi, Rute &amp; Ulasan Pelanggan.
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={links.directionsUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C8232C] px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#A61B23] whitespace-nowrap shrink-0"
+            >
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>Petunjuk Arah</span>
+            </a>
+            <a
+              href={links.writeAReviewUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B2E78] px-4 text-xs sm:text-sm font-semibold text-[#FAF7F0] transition-colors hover:bg-[#082259] whitespace-nowrap shrink-0"
+            >
+              <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+              <span>Tulis Ulasan</span>
+            </a>
+            <a
+              href={links.placeSearchUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border-2 border-[#0B2E78] bg-[#F5F2EA] px-4 text-xs sm:text-sm font-semibold text-[#0B2E78] transition-colors hover:bg-[#0B2E78] hover:text-[#FAF7F0] whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              <span>Buka di Google Maps</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-8">
+          <FreeGoogleMapsOutletCards preferredPlaceId={preferredPlaceId} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function GoogleMapsOutletSection() {
   const runtimeEnv =
     typeof import.meta !== 'undefined'
@@ -689,18 +911,7 @@ export function GoogleMapsOutletSection() {
   const preferredPlaceId = resolvePreferredPlaceId(runtimeEnv);
 
   if (!apiKey) {
-    return (
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-[#0B2E78]/25 bg-[#FAF7F0] p-6 sm:p-8">
-          <h2 className="font-condensed text-2xl font-extrabold uppercase text-[#0B2E78]">
-            Lokasi &amp; Ulasan Outlet
-          </h2>
-          <p className="mt-1 text-sm text-[#3A2618]/80">
-            Integrasi Google Maps belum aktif di lingkungan ini.
-          </p>
-        </div>
-      </section>
-    );
+    return <FreeGoogleMapsOutletSection preferredPlaceId={preferredPlaceId} />;
   }
 
   return <LoadedGoogleMapsSection preferredPlaceId={preferredPlaceId} />;

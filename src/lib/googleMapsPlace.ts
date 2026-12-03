@@ -426,6 +426,34 @@ export function buildGoogleMapsWriteReviewUri(
   return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(trimmedId)}`;
 }
 
+export interface GoogleMapsPublicLinks {
+  placeSearchUri: string;
+  directionsUri: string;
+  writeAReviewUri: string;
+}
+
+export function buildGoogleMapsPublicLinks(preferredPlaceId?: string): GoogleMapsPublicLinks {
+  const cleanId = typeof preferredPlaceId === 'string' ? preferredPlaceId.trim() : '';
+  const queryLabel = 'LIB Noodle Bar Purwokerto';
+
+  const searchParams = new URLSearchParams({
+    api: '1',
+    query: queryLabel,
+  });
+  if (cleanId) {
+    searchParams.set('query_place_id', cleanId);
+  }
+  const placeSearchUri = `https://www.google.com/maps/search/?${searchParams.toString()}`;
+  const directionsUri = buildGoogleMapsDirectionsUri(queryLabel, cleanId);
+  const writeAReviewUri = buildGoogleMapsWriteReviewUri(cleanId) ?? placeSearchUri;
+
+  return {
+    placeSearchUri,
+    directionsUri,
+    writeAReviewUri,
+  };
+}
+
 export function mapSdkPlaceToOutletInfo(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   place: any,

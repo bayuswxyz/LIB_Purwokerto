@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGoogleMapsDirectionsUri,
+  buildGoogleMapsPublicLinks,
   buildGoogleMapsWriteReviewUri,
   computeIsOpenFromPeriods,
   extractFacilityBadges,
@@ -157,4 +158,31 @@ test('buildGoogleMapsWriteReviewUri prefers SDK writeAReviewURI and falls back s
     'https://search.google.com/local/writereview?placeid=ChIJTest%20123'
   );
   assert.equal(buildGoogleMapsWriteReviewUri('', ''), undefined);
+});
+
+test('buildGoogleMapsPublicLinks constructs clean free fallback links with or without Place ID', () => {
+  const withoutId = buildGoogleMapsPublicLinks('');
+  assert.equal(
+    withoutId.placeSearchUri,
+    'https://www.google.com/maps/search/?api=1&query=LIB+Noodle+Bar+Purwokerto'
+  );
+  assert.equal(
+    withoutId.directionsUri,
+    'https://www.google.com/maps/dir/?api=1&destination=LIB+Noodle+Bar+Purwokerto'
+  );
+  assert.equal(withoutId.writeAReviewUri, withoutId.placeSearchUri);
+
+  const withId = buildGoogleMapsPublicLinks('ChIJMxSwKgBfZS4RE8TVHzyNIag');
+  assert.equal(
+    withId.placeSearchUri,
+    'https://www.google.com/maps/search/?api=1&query=LIB+Noodle+Bar+Purwokerto&query_place_id=ChIJMxSwKgBfZS4RE8TVHzyNIag'
+  );
+  assert.equal(
+    withId.directionsUri,
+    'https://www.google.com/maps/dir/?api=1&destination=LIB+Noodle+Bar+Purwokerto&destination_place_id=ChIJMxSwKgBfZS4RE8TVHzyNIag'
+  );
+  assert.equal(
+    withId.writeAReviewUri,
+    'https://search.google.com/local/writereview?placeid=ChIJMxSwKgBfZS4RE8TVHzyNIag'
+  );
 });
