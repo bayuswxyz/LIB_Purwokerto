@@ -11,6 +11,7 @@ export function Navbar() {
   } = useOrderContext();
 
   const isMenu = customerSection === 'MENU';
+  const isLocation = customerSection === 'LOCATION';
   const isTracker = customerSection === 'TRACKER';
   const estMinutes = Math.max(1, formatCeilingMinutes(kitchenPulse.tQueueSeconds + 180));
 
@@ -31,10 +32,10 @@ export function Navbar() {
           </span>
         </button>
 
-        {/* Zone 2: Customer-only Navigation (Buku Menu & Lacak Pesanan) */}
+        {/* Zone 2: Customer-only Navigation (Buku Menu, Lokasi & Ulasan, Lacak Pesanan) */}
         <nav
           aria-label="Navigasi pelanggan"
-          className="flex items-center gap-3.5 sm:gap-7 text-xs sm:text-sm font-medium"
+          className="flex items-center gap-2.5 sm:gap-7 text-xs sm:text-sm font-medium"
         >
           <button
             type="button"
@@ -46,7 +47,21 @@ export function Navbar() {
                 : 'text-[#3A2618]/80 hover:text-[#0B2E78]'
             }`}
           >
-            Buku Menu
+            <span className="sm:hidden">Menu</span>
+            <span className="hidden sm:inline">Buku Menu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCustomerSection('LOCATION')}
+            aria-current={isLocation ? 'page' : undefined}
+            className={`relative py-4 sm:py-5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B2E78] ${
+              isLocation
+                ? 'text-[#0B2E78] font-bold after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#C8232C]'
+                : 'text-[#3A2618]/80 hover:text-[#0B2E78]'
+            }`}
+          >
+            Lokasi &amp; Ulasan
           </button>
 
           <button
@@ -59,7 +74,8 @@ export function Navbar() {
                 : 'text-[#3A2618]/80 hover:text-[#0B2E78]'
             }`}
           >
-            Lacak Pesanan
+            <span className="sm:hidden">Lacak</span>
+            <span className="hidden sm:inline">Lacak Pesanan</span>
           </button>
         </nav>
 

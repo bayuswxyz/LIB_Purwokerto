@@ -1,15 +1,24 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { APIProvider } from '@vis.gl/react-google-maps';
 import { StaffAuthProvider } from './context/StaffAuthContext';
 import { OrderProvider, useOrderContext } from './context/OrderContext';
 import { StaffAuthGate } from './components/StaffAuthGate';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
+import { GoogleMapsOutletSection } from './components/GoogleMapsOutletSection';
 import { OrderTracker } from './components/OrderTracker';
 import { TvMonitorPortal } from './components/TvMonitorPortal';
 import { KitchenKDS } from './components/KitchenKDS';
 import { AdminPanel } from './components/AdminPanel';
 import { ToastContainer } from './components/ToastContainer';
+import { resolveGoogleMapsApiKey } from './lib/googleMapsPlace';
+
+const runtimeEnv =
+  typeof import.meta !== 'undefined'
+    ? ((import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {})
+    : {};
+const googleMapsApiKey = resolveGoogleMapsApiKey(runtimeEnv);
 
 function AppShell() {
   const { portalRoute, customerSection } = useOrderContext();
@@ -68,6 +77,7 @@ function AppShell() {
             <MenuSection />
           </>
         )}
+        {customerSection === 'LOCATION' && <GoogleMapsOutletSection />}
         {customerSection === 'TRACKER' && <OrderTracker />}
       </main>
 
@@ -94,11 +104,50 @@ function AppShell() {
 }
 
 export default function App() {
-  return (
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  const appTree = (
     <StaffAuthProvider>
       <OrderProvider>
+        {mapsQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
         <AppShell />
       </OrderProvider>
     </StaffAuthProvider>
+  );
+
+  if (!googleMapsApiKey) {
+    return appTree;
+  }
+
+  return (
+    <APIProvider
+      apiKey={googleMapsApiKey}
+      language="id"
+      region="ID"
+      libraries={['places', 'marker']}
+    >
+      {appTree}
+    </APIProvider>
   );
 }

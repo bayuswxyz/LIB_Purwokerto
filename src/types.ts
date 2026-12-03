@@ -15,6 +15,8 @@ export type OrderStatus = 'RECEIVED' | 'PREPARING' | 'READY_TO_SERVE' | 'COMPLET
 
 export type PortalRoute = 'CUSTOMER' | 'TV' | 'KDS' | 'ADMIN';
 
+export type CustomerSection = 'MENU' | 'LOCATION' | 'TRACKER';
+
 export type AppRole = 'CUSTOMER' | 'KDS' | 'ADMIN';
 
 export type StaffRole = 'ADMIN' | 'KDS';

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  CustomerSection,
   EsbOrderInput,
   EsbWebhookConfig,
   KitchenOrder,
@@ -54,8 +55,8 @@ interface ToastMessage {
 
 interface OrderContextValue {
   portalRoute: PortalRoute;
-  customerSection: 'MENU' | 'TRACKER';
-  setCustomerSection: (section: 'MENU' | 'TRACKER') => void;
+  customerSection: CustomerSection;
+  setCustomerSection: (section: CustomerSection) => void;
   customerLookupQuery: string;
   setCustomerLookupQuery: (query: string) => void;
   customerTableParam: number | null;
@@ -126,9 +127,15 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     return parseCustomerLookupParams(window.location.search);
   }, []);
 
-  const [customerSection, setCustomerSection] = useState<'MENU' | 'TRACKER'>(() =>
-    initialLookup.meja !== null || initialLookup.order !== null ? 'TRACKER' : 'MENU'
-  );
+  const [customerSection, setCustomerSection] = useState<CustomerSection>(() => {
+    if (initialLookup.meja !== null || initialLookup.order !== null) {
+      return 'TRACKER';
+    }
+    if (typeof window !== 'undefined' && window.location.hash === '#lokasi-ulasan') {
+      return 'LOCATION';
+    }
+    return 'MENU';
+  });
   const [customerTableParam, setCustomerTableParam] = useState<number | null>(initialLookup.meja);
   const [customerLookupQuery, setCustomerLookupQuery] = useState<string>(
     () => initialLookup.order ?? (initialLookup.meja !== null ? String(initialLookup.meja).padStart(2, '0') : '')
